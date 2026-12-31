@@ -43,9 +43,9 @@ jobs:
       - name: Build bundled rootfs (Plasma Mobile overlay + Strata + broker)
         run: |
           scripts/build-rootfs.sh "$RUNNER_TEMP/rootfs-out"
-          cp "$RUNNER_TEMP/rootfs-out/rootfs.tar.gz" app/src/main/assets/rootfs.tar.gz
+          cp "$RUNNER_TEMP/rootfs-out/rootfs.tar.gz" app/src/main/assets/rootfs.bin
           cp "$RUNNER_TEMP/rootfs-out/rootfs.json" app/src/main/assets/rootfs.json
-          ls -lh app/src/main/assets/rootfs.tar.gz
+          ls -lh app/src/main/assets/rootfs.bin
       - name: Fetch proot
         run: scripts/fetch-proot.sh
       - uses: actions/cache@v6
@@ -84,7 +84,7 @@ jobs:
           cp app/src/main/assets/rootfs.json dist/rootfs.json
           sha256sum dist/omadeck-debug.apk | tee dist/SHA256SUMS
           unzip -l dist/omadeck-debug.apk | grep -E "assets/rootfs|15-chat|strata"
-          unzip -l dist/omadeck-debug.apk | grep -q "assets/rootfs.tar.gz" || { echo "rootfs.tar.gz missing from APK"; exit 1; }
+          unzip -l dist/omadeck-debug.apk | grep -q "assets/rootfs.bin" || { echo "rootfs.bin missing from APK"; exit 1; }
           unzip -p dist/omadeck-debug.apk assets/rootfs.json
           ls -lh dist/
       - uses: actions/upload-artifact@v7

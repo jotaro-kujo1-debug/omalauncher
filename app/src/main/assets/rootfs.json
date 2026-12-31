@@ -1,6 +1,6 @@
 {
   "version": "omadeck-alpha",
-  "url": "file:///android_asset/rootfs.tar.gz",
+  "url": "file:///android_asset/rootfs.bin",
   "sha256": "generated-in-ci",
   "size": 0
 }

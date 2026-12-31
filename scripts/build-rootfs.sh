@@ -188,7 +188,7 @@ ls -lh "$OUT_DIR/rootfs.tar.gz"
 cat > "$OUT_DIR/rootfs.json" <<EOF
 {
   "version": "convergence-$(date +%Y%m%d)",
-  "url": "file:///android_asset/rootfs.tar.gz",
+  "url": "file:///android_asset/rootfs.bin",
   "sha256": "$(cat "$OUT_DIR/rootfs.sha256")",
   "size": $(stat -c %s "$OUT_DIR/rootfs.tar.gz")
 }

@@ -36,7 +36,7 @@ android {
     // AAPT otherwise decompresses .gz assets and strips the extension
     // (rootfs.tar.gz -> assets/rootfs.tar, proven by APK listing 2026-12-31),
     // so Bootstrap could never find the bundled rootfs by name.
-    androidResources { noCompress += "gz" }
+    androidResources { noCompress += "bin" }
 
     dependenciesInfo {
         includeInApk = false

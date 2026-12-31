@@ -376,13 +376,14 @@ class Bootstrap(
             // wasted another 739M of space. ZipFile entry stream has neither problem.
             val apk = File(context.applicationInfo.sourceDir)
             java.util.zip.ZipFile(apk).use { zip ->
-                // noCompress="gz" keeps assets/rootfs.tar.gz; older APKs had
-                // AAPT strip it to assets/rootfs.tar (plain tar). Accept both.
-                val entry = zip.getEntry("assets/rootfs.tar.gz") ?: zip.getEntry("assets/rootfs.tar")
+                // AAPT decompresses .gz assets and strips the extension even with
+                // noCompress (proven run 52946384100), so the bundle ships as
+                // assets/rootfs.bin (gzip content). Legacy .tar.gz/.tar accepted.
+                val entry = zip.getEntry("assets/rootfs.bin") ?: zip.getEntry("assets/rootfs.tar.gz") ?: zip.getEntry("assets/rootfs.tar")
                     ?: throw NoRetry("rootfs not in APK ${apk.name} (${apk.length()} bytes); entries: " +
                         zip.entries().asSequence().map { it.name }.filter { it.contains("rootfs") }.joinToString())
                 log.add("rootfs: streaming ${entry.size} bytes from APK zip entry ${entry.name}")
-                extract(zip.getInputStream(entry), entry.size, gzip = entry.name.endsWith(".gz"))
+                extract(zip.getInputStream(entry), entry.size, gzip = !entry.name.endsWith(".tar"))
             }
         } catch (e: Exception) {
             runCatching { LauncherData.deleteTree(proot.rootfs) }
