@@ -42,7 +42,7 @@ if [ ! -f "$BASE_TARBALL" ]; then
     fetch "$BASE_TARBALL" "https://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz"
 fi
 mkdir -p "$WORK_DIR/root"
-tar -xzf "$BASE_TARBALL" -C "$WORK_DIR/root"
+tar --no-same-owner --no-same-permissions --mode="u+rwX" -xzf "$BASE_TARBALL" -C "$WORK_DIR/root"
 
 # ========== STEP 2: ADD MISSING OMALAUNCHER PACKAGES ==========
 log "Adding missing Omalauncher CLI packages..."
