@@ -5,7 +5,7 @@ widget "chat" {
   minSize: 3x2
   padding: 0
 
-  meta { owl: 27; description: "This chat, on the launcher: one flat Strata tile that opens the Muse app (or Messenger) as its own Android task beside Plasma Mobile. Not a space, not a web page - the real app window"; version: "1.1"; license: "MIT"; category: "productivity" }
+  meta { owl: 27; description: "This chat, on the launcher: one flat Strata tile that opens the Muse app (or Messenger) as its own Android task beside Plasma Mobile. Not a space, not a web page - the real app window"; version: "1.2"; license: "MIT"; category: "productivity" }
 
   source apps = android.apps
   source n = android.notifications
@@ -16,6 +16,9 @@ widget "chat" {
   // hardcoded guess), then Messenger, then the drawer. Edit chatPackages
   // to pin an exact package once it is known on the phone.
   let chatPackages = ["com.facebook.orca"]
+  // Configurable exact conversation. Tap opens this thread link as a full
+  // Android task (Muse app link handler, browser fallback), never floating.
+  let threadUrl = "https://muse.ai/thread/e1a6ac6f-d233-498d-9627-cdae3d6d644c"
   let Muse = (apps ?? []).find(a => a.profile == null && (lower(a.name) == "muse" || contains(lower(a.package), "muse")))
   let messenger = (apps ?? []).find(a => a.profile == null && contains(chatPackages, a.package))
   let chat = Muse ?? messenger
@@ -31,7 +34,7 @@ widget "chat" {
     border: 1
     borderColor: #23262e
     padding: [18, 14]
-    onTap: { if chat != null { androidApp(chat.key) } else { launcher("drawer") } }
+    onTap: { if Muse != null { url(threadUrl) } else if chat != null { androidApp(chat.key) } else { launcher("drawer") } }
     Row {
       gap: 14
       align: center
