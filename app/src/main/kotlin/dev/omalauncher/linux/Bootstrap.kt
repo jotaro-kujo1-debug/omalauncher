@@ -274,7 +274,7 @@ class Bootstrap(
                 provisioner.forgetAll()
                 choiceFile.delete()
                 proot.keymap.delete()
-                context.cacheDir.listFiles { f -> f.name.startsWith(TARBALL) }?.forEach { it.delete() }
+                context.cacheDir.listFiles { f -> f.name.startsWith("rootfs.tar") }?.forEach { it.delete() }
                 log.clear()
                 cancelled = false
             }
