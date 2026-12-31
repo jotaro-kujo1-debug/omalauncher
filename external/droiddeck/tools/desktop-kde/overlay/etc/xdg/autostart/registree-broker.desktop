@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Registree Broker
+Comment=GoRustyTree journal broker (loopback); Plasma and LiberNT seats intertwine here
+Exec=/usr/local/bin/registree-broker -addr 127.0.0.1:47610 -journal /var/lib/registree/journal.jsonl -session mikal
+X-KDE-autostart-after=panel
+NoDisplay=true

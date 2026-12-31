@@ -25,7 +25,20 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq libarchive-tools gcc-aarch64-linux-gnu zstd
           ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
           [ -d "$ANDROID_HOME/ndk/$ndk" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
-      - name: Build bundled rootfs (Plasma Mobile overlay + Strata)
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - name: Registree broker - test, arm64 cross-compile, qemu ARM test
+        run: |
+          sudo apt-get install -yq qemu-user-static
+          cd external/registree/broker && go test ./... && cd -
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -C external/registree/broker \
+            -o "$GITHUB_WORKSPACE/external/droiddeck/tools/desktop-kde/overlay/usr/local/bin/registree-broker" .
+          file external/droiddeck/tools/desktop-kde/overlay/usr/local/bin/registree-broker
+          python3 scripts/test-broker-arm.py \
+            external/droiddeck/tools/desktop-kde/overlay/usr/local/bin/registree-broker \
+            qemu-aarch64-static
+      - name: Build bundled rootfs (Plasma Mobile overlay + Strata + broker)
         run: |
           scripts/build-rootfs.sh "$RUNNER_TEMP/rootfs-out"
           cp "$RUNNER_TEMP/rootfs-out/rootfs.tar.gz" app/src/main/assets/rootfs.tar.gz

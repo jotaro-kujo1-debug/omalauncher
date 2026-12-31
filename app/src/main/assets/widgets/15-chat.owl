@@ -1,0 +1,52 @@
+widget "chat" {
+  page: 1
+  order: 2
+  size: 6x2
+  minSize: 3x2
+  padding: 0
+
+  meta { owl: 27; description: "This chat, on the launcher: one flat Strata tile that opens the Muse app (or Messenger) as its own Android task beside Plasma Mobile. Not a space, not a web page - the real app window"; version: "1.0"; license: "MIT"; category: "productivity" }
+
+  source apps = android.apps
+  source n = android.notifications
+
+  // Configurable, in order: Muse app first (matched by name/package, no
+  // hardcoded guess), then Messenger, then the drawer. Edit chatPackages
+  // to pin an exact package once it is known on the phone.
+  let chatPackages = ["com.facebook.orca"]
+  let Muse = (apps ?? []).find(a => a.profile == null && (lower(a.name) == "muse" || contains(lower(a.package), "muse")))
+  let messenger = (apps ?? []).find(a => a.profile == null && contains(chatPackages, a.package))
+  let chat = Muse ?? messenger
+  let unread = n.available && chat != null ? len(n.items.filter(i => i.package == chat.package)) : 0
+
+  // Strata: flat dark panel, one cyan accent, big flat target, no gloss.
+  Box {
+    fill: true
+    background: #121418
+    radius: 6
+    border: 1
+    borderColor: #23262e
+    padding: [18, 14]
+    onTap: { if chat != null { androidApp(chat.key) } else { launcher("drawer") } }
+    Row {
+      gap: 14
+      align: center
+      fill: true
+      if chat != null {
+        Image { src: chat.icon; size: 56 }
+      }
+      Column {
+        gap: 2
+        weight: 1
+        Text { text: chat != null ? lower(chat.name) : "chat"; fontSize: 26; fontWeight: 600; color: #e8eaed; maxLines: 1 }
+        Text {
+          text: chat == null ? "no chat app found - tap for drawer" : unread > 0 ? "${unread} waiting - tap to open" : "tap to open this chat"
+          style: small
+          color: #5ec8d8
+          maxLines: 1
+        }
+      }
+      Text { text: "›"; fontSize: 34; color: #5ec8d8 }
+    }
+  }
+}
