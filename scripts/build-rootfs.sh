@@ -42,7 +42,13 @@ if [ ! -f "$BASE_TARBALL" ]; then
     fetch "$BASE_TARBALL" "https://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz"
 fi
 mkdir -p "$WORK_DIR/root"
-tar --no-same-owner --no-same-permissions --mode="u+rwX" -xzf "$BASE_TARBALL" -C "$WORK_DIR/root"
+if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
+    sudo tar -xzf "$BASE_TARBALL" -C "$WORK_DIR/root"
+    sudo chown -R "$(id -u):$(id -g)" "$WORK_DIR/root"
+    chmod -R u+rwX "$WORK_DIR/root"
+else
+    tar --no-same-owner --delay-directory-restore -xzf "$BASE_TARBALL" -C "$WORK_DIR/root"
+fi
 
 # ========== STEP 2: ADD MISSING OMALAUNCHER PACKAGES ==========
 log "Adding missing Omalauncher CLI packages..."
