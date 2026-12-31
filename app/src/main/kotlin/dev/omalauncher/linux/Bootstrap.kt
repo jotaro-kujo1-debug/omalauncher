@@ -139,6 +139,30 @@ class Bootstrap(
     val updates = _updates.asStateFlow()
 
     private val log = OutputTail(200)
+
+    /** Phone-test diagnostics: setup log survives process death so a failure can be sent, not guessed at. */
+    val diagnosticsFile = File(proot.filesDir, "omadeck-diagnostics.log")
+
+    fun diagnosticsText(): String =
+        runCatching { diagnosticsFile.readText() }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: log.toList().joinToString("\n")
+
+    private fun writeDiagnostics(header: String, error: Throwable? = null) {
+        runCatching {
+            diagnosticsFile.parentFile?.mkdirs()
+            diagnosticsFile.writeText(
+                buildString {
+                    appendLine("OmaDeck diagnostics")
+                    appendLine(header)
+                    appendLine("stage=$stage step=$step")
+                    if (error != null) appendLine(error.stackTraceToString())
+                    appendLine("--- setup log (last ${log.toList().size} lines) ---")
+                    log.toList().forEach { appendLine(it) }
+                },
+            )
+        }.onFailure { Log.e(TAG, "diagnostics write failed", it) }
+    }
+
     private val journal = StepJournal(File(proot.filesDir, "rootfs-steps.json"))
 
     private val choiceFile get() = File(proot.filesDir, "setup-agents")
@@ -211,6 +235,7 @@ class Bootstrap(
                     }
                     else -> setup()
                 }
+                writeDiagnostics("setup installed")
                 _state.value = LinuxState.Installed
             } catch (e: Throwable) {
                 if (cancelled) {
@@ -218,6 +243,7 @@ class Bootstrap(
                     return@withContext
                 }
                 Log.e(TAG, "setup failed", e)
+                writeDiagnostics("setup failed: ${e.message ?: e}", e)
                 _state.value = LinuxState.Failed(stage, e.message ?: e.toString(), log.toList())
             }
         }

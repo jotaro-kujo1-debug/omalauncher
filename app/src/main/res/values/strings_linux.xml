@@ -136,6 +136,8 @@
     <string name="linux_output">output</string>
     <string name="linux_output_less">less</string>
     <string name="linux_output_more">more</string>
+    <string name="linux_output_share">share log</string>
+    <string name="linux_output_copy">copy log</string>
 
     <!-- Settings › linux. -->
     <string name="linux_title">linux</string>
