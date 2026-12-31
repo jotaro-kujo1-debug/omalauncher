@@ -28,16 +28,17 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: stable
+          cache: false
       - name: Registree broker - test, arm64 cross-compile, qemu ARM test
         run: |
-          sudo apt-get install -yq qemu-user-static
+          sudo apt-get install -yq qemu-user
           cd external/registree/broker && go test ./... && cd -
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -C external/registree/broker \
             -o "$GITHUB_WORKSPACE/external/droiddeck/tools/desktop-kde/overlay/usr/local/bin/registree-broker" .
           file external/droiddeck/tools/desktop-kde/overlay/usr/local/bin/registree-broker
           python3 scripts/test-broker-arm.py \
             external/droiddeck/tools/desktop-kde/overlay/usr/local/bin/registree-broker \
-            qemu-aarch64-static
+            qemu-aarch64
       - name: Build bundled rootfs (Plasma Mobile overlay + Strata + broker)
         run: |
           scripts/build-rootfs.sh "$RUNNER_TEMP/rootfs-out"
