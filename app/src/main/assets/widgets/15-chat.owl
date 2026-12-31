@@ -10,6 +10,8 @@ widget "chat" {
   source apps = android.apps
   source n = android.notifications
 
+  // NOT a floating window: no overlay, no PiP, no bubble. Tap opens the
+  // real app as a full task (recents card like any app); split only if chosen.
   // Configurable, in order: Muse app first (matched by name/package, no
   // hardcoded guess), then Messenger, then the drawer. Edit chatPackages
   // to pin an exact package once it is known on the phone.
