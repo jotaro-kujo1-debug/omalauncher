@@ -41,8 +41,6 @@ private const val NETWORK_TRIES = 3
 
 private const val FORK_CHECK_SECONDS = 30L
 
-private const val TARBALL_SPACE = 900_000_000L
-
 private const val SYSTEM_SPACE = 2_100_000_000L
 
 private class NoRetry(
@@ -158,7 +156,7 @@ class Bootstrap(
 
     private val steps =
         listOf(
-            Step("rootfs", Stage.Download, R.string.linux_step_download, network = true) { installRootfs() },
+            Step("rootfs", Stage.Download, R.string.linux_step_download, network = false) { installRootfs() },
             Step("etc-2", Stage.Configure, R.string.linux_step_configure, network = false) { configure() },
             Step("forks-1", Stage.Configure, R.string.linux_step_forks, network = false, isDone = { journal.setupComplete }) {
                 checkForks()
@@ -194,7 +192,7 @@ class Bootstrap(
                 return run()
             } catch (e: Exception) {
                 if (e is NoRetry || e is CancellationException) throw e
-                log.add(text(R.string.linux_log_retrying, "${e.message}", n + 2, NETWORK_TRIES))
+                log.add(text(R.string.linux_log_retrying, "${e.javaClass.simpleName}: ${e.message}", n + 2, NETWORK_TRIES))
                 kotlinx.coroutines.delay(5_000L * (n + 1))
             }
         }
@@ -371,23 +369,24 @@ class Bootstrap(
     private fun installRootfs() {
         check(!journal.setupComplete) { "refusing to replace a set-up system" }
         LauncherData.deleteTree(proot.rootfs)
-        val tarball =
-            try {
-                obtainTarball()
-            } catch (e: Exception) {
-                throw if (e.outOfSpace()) outOfSpace(e) else e
-            }
         try {
-            extract(tarball)
-        } catch (e: Exception) {
-            if (e is NoRetry || e is CancellationException || e.outOfSpace()) {
-                runCatching { LauncherData.deleteTree(proot.rootfs) }
-                throw if (e is NoRetry || e is CancellationException) e else outOfSpace(e)
+            // Bundled rootfs (~739M) streams straight out of the APK zip.
+            // AssetManager.open() fails on it with FileNotFoundException("rootfs.tar.gz")
+            // on the Nord N30 (alpha test 2026-12-31), and copying to cache first
+            // wasted another 739M of space. ZipFile entry stream has neither problem.
+            val apk = File(context.applicationInfo.sourceDir)
+            java.util.zip.ZipFile(apk).use { zip ->
+                val entry = zip.getEntry("assets/rootfs.tar.gz")
+                    ?: throw NoRetry("rootfs.tar.gz not in APK ${apk.name} (${apk.length()} bytes); entries: " +
+                        zip.entries().asSequence().map { it.name }.filter { it.contains("rootfs") }.joinToString())
+                log.add("rootfs: streaming ${entry.size} bytes from APK zip entry ${entry.name}")
+                extract(zip.getInputStream(entry), entry.size)
             }
-            if (tarball.parentFile == context.cacheDir) tarball.delete()
-            throw e
+        } catch (e: Exception) {
+            runCatching { LauncherData.deleteTree(proot.rootfs) }
+            log.add("rootfs failed: ${e.javaClass.name}: ${e.message}")
+            throw if (e.outOfSpace()) outOfSpace(e) else e
         }
-        tarball.delete()
     }
 
     private fun requireSpace(bytes: Long) {
@@ -398,50 +397,9 @@ class Bootstrap(
     }
 
     private fun outOfSpace(e: Exception) =
-        NoRetry(text(R.string.linux_error_out_of_space, gigabytes(TARBALL_SPACE + SYSTEM_SPACE)), e)
+        NoRetry(text(R.string.linux_error_out_of_space, gigabytes(SYSTEM_SPACE)), e)
 
-    /** The server's "latest" moves: a download resumes only while If-Range says it's still the same file. */
-    private fun obtainTarball(): File {
-        // Rootfs is bundled in APK assets - copy from assets to cache
-        val target = File(context.cacheDir, "rootfs.tar.gz")
-        if (target.exists()) return target
-
-        val assetName = "rootfs.tar.gz"
-        val partial = File(context.cacheDir, "$assetName.part")
-        requireSpace(TARBALL_SPACE + SYSTEM_SPACE)
-        report(Stage.Download, text(R.string.linux_step_download), 0f)
-
-        // Extract from APK assets
-        context.assets.open(assetName).use { input ->
-            java.io.FileOutputStream(partial).use { out ->
-                val buf = ByteArray(1 shl 16)
-                var done = 0L
-                var lastReport = 0L
-                val total = input.available().toLong()
-                while (true) {
-                    checkCancelled()
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    done += n
-                    if (done - lastReport > 4 shl 20) {
-                        lastReport = done
-                        report(
-                            Stage.Download,
-                            if (total > 0) text(R.string.linux_step_downloaded, done shr 20, total shr 20) else text(R.string.linux_step_downloaded_unknown, done shr 20),
-                            if (total > 0) done.toFloat() / total else null,
-                        )
-                    }
-                }
-            }
-        }
-
-        checkCancelled()
-        check(partial.renameTo(target)) { text(R.string.linux_error_move_download) }
-        return target
-    }
-
-    private fun extract(tarball: File) {
+    private fun extract(source: java.io.InputStream, total: Long) {
         report(Stage.Extract, text(R.string.linux_step_extract_start), 0f)
         val root = proot.rootfs
         LauncherData.deleteTree(root)
@@ -449,8 +407,7 @@ class Bootstrap(
         root.mkdirs()
         journal.reset()
         provisioner.forgetAll()
-        val total = tarball.length()
-        val counter = CountingInputStream(tarball.inputStream())
+        val counter = CountingInputStream(source)
         TarArchiveInputStream(GZIPInputStream(BufferedInputStream(counter, 1 shl 16), 1 shl 16)).use { tar ->
             var count = 0
             while (true) {

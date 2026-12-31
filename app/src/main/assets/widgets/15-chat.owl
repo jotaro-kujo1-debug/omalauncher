@@ -5,7 +5,7 @@ widget "chat" {
   minSize: 3x2
   padding: 0
 
-  meta { owl: 27; description: "This chat, on the launcher: one flat Strata tile that opens the Muse app (or Messenger) as its own Android task beside Plasma Mobile. Not a space, not a web page - the real app window"; version: "1.0"; license: "MIT"; category: "productivity" }
+  meta { owl: 27; description: "This chat, on the launcher: one flat Strata tile that opens the Muse app (or Messenger) as its own Android task beside Plasma Mobile. Not a space, not a web page - the real app window"; version: "1.1"; license: "MIT"; category: "productivity" }
 
   source apps = android.apps
   source n = android.notifications
@@ -19,7 +19,9 @@ widget "chat" {
   let Muse = (apps ?? []).find(a => a.profile == null && (lower(a.name) == "muse" || contains(lower(a.package), "muse")))
   let messenger = (apps ?? []).find(a => a.profile == null && contains(chatPackages, a.package))
   let chat = Muse ?? messenger
-  let unread = n.available && chat != null ? len(n.items.filter(i => i.package == chat.package)) : 0
+  let mine = n.available && chat != null ? n.items.filter(i => i.package == chat.package) : []
+  let unread = len(mine)
+  let latest = unread > 0 ? mine[0] : null
 
   // Strata: flat dark panel, one cyan accent, big flat target, no gloss.
   Box {
@@ -42,10 +44,13 @@ widget "chat" {
         weight: 1
         Text { text: chat != null ? lower(chat.name) : "chat"; fontSize: 26; fontWeight: 600; color: #e8eaed; maxLines: 1 }
         Text {
-          text: chat == null ? "no chat app found - tap for drawer" : unread > 0 ? "${unread} waiting - tap to open" : "tap to open this chat"
+          text: chat == null ? "no chat app found - tap for drawer" : latest != null ? "${latest.title}: ${latest.text}" : "no new messages - tap to open this chat"
           style: small
           color: #5ec8d8
-          maxLines: 1
+          maxLines: 2
+        }
+        if unread > 1 {
+          Text { text: "+${unread - 1} more waiting"; style: small; color: #8a919c; maxLines: 1 }
         }
       }
       Text { text: "›"; fontSize: 34; color: #5ec8d8 }
