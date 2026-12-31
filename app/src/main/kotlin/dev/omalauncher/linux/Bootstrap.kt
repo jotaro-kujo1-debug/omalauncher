@@ -376,11 +376,13 @@ class Bootstrap(
             // wasted another 739M of space. ZipFile entry stream has neither problem.
             val apk = File(context.applicationInfo.sourceDir)
             java.util.zip.ZipFile(apk).use { zip ->
-                val entry = zip.getEntry("assets/rootfs.tar.gz")
-                    ?: throw NoRetry("rootfs.tar.gz not in APK ${apk.name} (${apk.length()} bytes); entries: " +
+                // noCompress="gz" keeps assets/rootfs.tar.gz; older APKs had
+                // AAPT strip it to assets/rootfs.tar (plain tar). Accept both.
+                val entry = zip.getEntry("assets/rootfs.tar.gz") ?: zip.getEntry("assets/rootfs.tar")
+                    ?: throw NoRetry("rootfs not in APK ${apk.name} (${apk.length()} bytes); entries: " +
                         zip.entries().asSequence().map { it.name }.filter { it.contains("rootfs") }.joinToString())
                 log.add("rootfs: streaming ${entry.size} bytes from APK zip entry ${entry.name}")
-                extract(zip.getInputStream(entry), entry.size)
+                extract(zip.getInputStream(entry), entry.size, gzip = entry.name.endsWith(".gz"))
             }
         } catch (e: Exception) {
             runCatching { LauncherData.deleteTree(proot.rootfs) }
@@ -399,7 +401,7 @@ class Bootstrap(
     private fun outOfSpace(e: Exception) =
         NoRetry(text(R.string.linux_error_out_of_space, gigabytes(SYSTEM_SPACE)), e)
 
-    private fun extract(source: java.io.InputStream, total: Long) {
+    private fun extract(source: java.io.InputStream, total: Long, gzip: Boolean) {
         report(Stage.Extract, text(R.string.linux_step_extract_start), 0f)
         val root = proot.rootfs
         LauncherData.deleteTree(root)
@@ -408,7 +410,7 @@ class Bootstrap(
         journal.reset()
         provisioner.forgetAll()
         val counter = CountingInputStream(source)
-        TarArchiveInputStream(GZIPInputStream(BufferedInputStream(counter, 1 shl 16), 1 shl 16)).use { tar ->
+        TarArchiveInputStream(if (gzip) GZIPInputStream(BufferedInputStream(counter, 1 shl 16), 1 shl 16) else BufferedInputStream(counter, 1 shl 16)).use { tar ->
             var count = 0
             while (true) {
                 checkCancelled()
