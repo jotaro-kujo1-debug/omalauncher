@@ -1,7 +1,9 @@
 #!/bin/bash
-# Combined rootfs build for Omalauncher + DroidDeck convergence
-# Uses DroidDeck's pre-built linuxfs as base, adds Omalauncher CLI tools
-# Output: rootfs.tar.zst for APK bundling
+# OmaDeck combined rootfs: Arch Linux ARM base + desktop-kde overlay
+# (KDE Plasma Mobile first, Strata theme, Registree seat stub).
+# DroidDeck's GitHub APK URL died Dec 2026 (project moved to GitLab,
+# rate-limited); ALARM base is what Bootstrap originally downloaded.
+# Output: rootfs.tar.gz for APK bundling (Bootstrap extracts GZIP).
 
 set -euo pipefail
 
@@ -32,15 +34,15 @@ trap cleanup EXIT
 mkdir -p "$OUT_DIR" "$WORK_DIR"
 
 # ========== STEP 1: EXTRACT DROIDDECK LINUXFS ==========
-log "Extracting DroidDeck linuxfs..."
-DROIDDECK_APK="/tmp/droiddeck.apk"
-if [ ! -f "$DROIDDECK_APK" ]; then
-    log "Downloading DroidDeck APK..."
-    fetch "$DROIDDECK_APK" "https://github.com/Droid-Deck/DroidDeck/releases/download/0.8.0085/DroidDeck-0.8.0085.apk"
+log "Extracting Arch Linux ARM base..."
+BASE_TARBALL="${BASE_TARBALL:-/tmp/ArchLinuxARM-aarch64-latest.tar.gz}"
+if [ ! -f "$BASE_TARBALL" ]; then
+    log "Downloading Arch Linux ARM base..."
+    fetch "$BASE_TARBALL" "https://fl.us.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz" || \
+    fetch "$BASE_TARBALL" "https://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz"
 fi
-
-unzip -q "$DROIDDECK_APK" "assets/linuxfs/*" -d "$WORK_DIR"
-cp -a "$WORK_DIR/assets/linuxfs/." "$WORK_DIR/root/"
+mkdir -p "$WORK_DIR/root"
+tar -xzf "$BASE_TARBALL" -C "$WORK_DIR/root"
 
 # ========== STEP 2: ADD MISSING OMALAUNCHER PACKAGES ==========
 log "Adding missing Omalauncher CLI packages..."
@@ -51,7 +53,7 @@ log "Adding missing Omalauncher CLI packages..."
 
 # ========== STEP 3: APPLY OVERLAYS ==========
 log "Applying DroidDeck desktop-kde overlay..."
-cp -a "$SCRIPT_DIR/../../external/droiddeck/tools/desktop-kde/overlay/." "$WORK_DIR/root/"
+cp -a "$SCRIPT_DIR/../external/droiddeck/tools/desktop-kde/overlay/." "$WORK_DIR/root/"
 
 # Omalauncher-specific overlay
 log "Applying Omalauncher overlay..."
@@ -78,6 +80,10 @@ Include = /etc/pacman.d/mirrorlist
 
 [omarchy]
 Server = https://omarchy.dev/repo/$arch
+
+[wine-arm64ec]
+SigLevel = Optional TrustAll
+Server = https://github.com/lacamar/wine-arm64ec-rpm/releases/download/arch-repo
 EOF
 
 cp -a "$WORK_DIR/overlay-omalauncher/." "$WORK_DIR/root/"
@@ -145,7 +151,7 @@ EOF
 mkdir -p "$WORK_DIR/root/usr/lib/droiddeck"
 $CC_AARCH64 -shared -fPIC -O2 -Wall -Wextra \
     -o "$WORK_DIR/root/usr/lib/droiddeck/libdroiddeck-root.so" "$WORK_DIR/root.c" -ldl
-strip --strip-unneeded "$WORK_DIR/root/usr/lib/droiddeck/libdroiddeck-root.so"
+aarch64-linux-gnu-strip --strip-unneeded "$WORK_DIR/root/usr/lib/droiddeck/libdroiddeck-root.so" 2>/dev/null || strip --strip-unneeded "$WORK_DIR/root/usr/lib/droiddeck/libdroiddeck-root.so" || true
 
 # ========== STEP 5: CLEANUP ==========
 log "Cleaning up rootfs..."
@@ -162,30 +168,27 @@ find "$WORK_DIR/root/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name '
 # Remove static libraries
 find "$WORK_DIR/root/usr/lib" -name '*.a' -delete
 
-# Strip binaries
-find "$WORK_DIR/root/usr/bin" "$WORK_DIR/root/usr/lib" -type f -executable \
-    -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 chmod -R u+rwX "$WORK_DIR/root"
 
 # ========== STEP 6: CREATE FINAL TARBALL ==========
-log "Creating rootfs.tar.zst..."
+log "Creating rootfs.tar.gz..."
 
-tar -C "$WORK_DIR/root" --zstd -cf "$OUT_DIR/rootfs.tar.zst" .
-sha256sum "$OUT_DIR/rootfs.tar.zst" | awk '{print $1}' > "$OUT_DIR/rootfs.sha256"
-ls -lh "$OUT_DIR/rootfs.tar.zst"
+tar -C "$WORK_DIR/root" -czf "$OUT_DIR/rootfs.tar.gz" .
+sha256sum "$OUT_DIR/rootfs.tar.gz" | awk '{print $1}' > "$OUT_DIR/rootfs.sha256"
+ls -lh "$OUT_DIR/rootfs.tar.gz"
 
 # Also create catalog JSON for Bootstrap.kt
 cat > "$OUT_DIR/rootfs.json" <<EOF
 {
   "version": "convergence-$(date +%Y%m%d)",
-  "url": "file:///android_asset/rootfs.tar.zst",
+  "url": "file:///android_asset/rootfs.tar.gz",
   "sha256": "$(cat "$OUT_DIR/rootfs.sha256")",
-  "size": $(stat -c %s "$OUT_DIR/rootfs.tar.zst")
+  "size": $(stat -c %s "$OUT_DIR/rootfs.tar.gz")
 }
 EOF
 
 log "Build complete!"
-log "Output: $OUT_DIR/rootfs.tar.zst ($(ls -lh "$OUT_DIR/rootfs.tar.zst" | awk '{print $5}'))"
+log "Output: $OUT_DIR/rootfs.tar.gz ($(ls -lh "$OUT_DIR/rootfs.tar.gz" | awk '{print $5}'))"
 log "Catalog: $OUT_DIR/rootfs.json"
 log "Package list: $OUT_DIR/rootfs.packages.txt"

@@ -1,0 +1,56 @@
+name: omadeck
+
+# OmaDeck: KDE Plasma Mobile first, Strata theme, Registree seat stub.
+# Debug APK artifact; signature differs from Play stock (uninstall first).
+on:
+  push:
+    branches: [agy-rootfs-convergence]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install NDK and cross tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq libarchive-tools gcc-aarch64-linux-gnu zstd
+          ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
+          [ -d "$ANDROID_HOME/ndk/$ndk" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
+      - name: Build bundled rootfs (Plasma Mobile overlay + Strata)
+        run: |
+          scripts/build-rootfs.sh "$RUNNER_TEMP/rootfs-out"
+          cp "$RUNNER_TEMP/rootfs-out/rootfs.tar.gz" app/src/main/assets/rootfs.tar.gz
+          cp "$RUNNER_TEMP/rootfs-out/rootfs.json" app/src/main/assets/rootfs.json
+          ls -lh app/src/main/assets/rootfs.tar.gz
+      - name: Fetch proot
+        run: scripts/fetch-proot.sh
+      - name: Build libghostty-vt
+        run: scripts/fetch-ghostty-vt.sh
+      - name: Build sherpa-onnx
+        run: |
+          cmake=$(sed -n 's/^CMAKE_VERSION=//p' scripts/fetch-sherpa.sh)
+          [ -d "$ANDROID_HOME/cmake/$cmake" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;$cmake" >/dev/null
+          JAVA_HOME=$JAVA_HOME_17_X64 scripts/fetch-sherpa.sh
+      - name: Kotlin compile gate and debug APK
+        run: ./gradlew :app:compileFossDebugKotlin :app:assembleFossDebug
+      - name: Stage artifact
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/foss/debug/app-foss-debug.apk dist/omadeck-debug.apk
+          cp app/src/main/assets/rootfs.json dist/rootfs.json
+          sha256sum dist/omadeck-debug.apk | tee dist/SHA256SUMS
+          ls -lh dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: omadeck-debug-apk
+          path: dist/
+          if-no-files-found: error

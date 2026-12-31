@@ -1,0 +1,11 @@
+[kdeglobals][General]
+ColorScheme=Strata
+
+[kdeglobals][Icons]
+Theme=breeze-dark
+
+[plasmarc][Theme]
+name=default
+
+[Wallpaper]
+Image=/usr/share/wallpapers/Strata/

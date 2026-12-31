@@ -1,0 +1,13 @@
+#!/bin/sh
+# Registree seat stub (intertwine hook): frames to the Go broker journal.
+# Window-create is held until the LiberNT NT answerer replies; launch
+# tokens, profile deltas and heartbeats cross as tiny records.
+# Config: /etc/registree/seat.conf  (broker endpoint filled on pairing)
+conf=/etc/registree/seat.conf
+broker=""
+[ -r "$conf" ] && . "$conf"
+case "$1" in
+  hello) echo "registree-seat hello seat=${2:-plasma-mobile} broker=${broker:-unpaired}" ;;
+  heartbeat) echo "registree-seat heartbeat seat=plasma-mobile broker=${broker:-unpaired}" ;;
+  *) echo "usage: registree-seat {hello|heartbeat}" >&2; exit 2 ;;
+esac

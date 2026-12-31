@@ -1,0 +1,11 @@
+#!/bin/sh
+# OmaDeck ARM Wine fork piece: native ARM64/ARM64EC Wine (lacamar
+# wine-arm64ec repo, FEX DLLs for x86/x64). Wine DLLs execute host-side;
+# CreateWindowEx is held until LiberNT answers via Registree broker.
+# No Wine prefix as place, no guest HWND.
+if ! command -v wine >/dev/null 2>&1; then
+  echo "ARM Wine not installed yet. Install: pacman -Syu $(tr '\n' ' ' </etc/omadeck/arm-wine.packages)" >&2
+  exit 1
+fi
+registree-seat hello arm-wine >/dev/null 2>&1 || true
+exec wine "$@"

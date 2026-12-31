@@ -1,0 +1,12 @@
+[Compositing]
+Enabled=true
+Backend=OpenGL
+GLCore=true
+
+[Windows]
+FocusPolicy=ClickToFocus
+BorderlessMaximizedWindows=true
+
+[org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze

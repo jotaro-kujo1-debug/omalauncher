@@ -1,0 +1,12 @@
+#!/bin/sh
+# OmaDeck: launch KDE Plasma Mobile inside the OmaLauncher Wayland compositor.
+# First piece of the phone shell seat; LiberNT answers NT truth via Registree.
+export XDG_SESSION_TYPE=wayland
+export QT_QPA_PLATFORM=wayland
+export KDE_FULL_SESSION=true
+export XDG_CURRENT_DESKTOP=KDE
+registree-seat hello plasma-mobile >/dev/null 2>&1 || true
+if command -v startplasma-mobile >/dev/null 2>&1; then
+  exec startplasma-mobile
+fi
+exec plasmashell --shell org.kde.plasma.mobile

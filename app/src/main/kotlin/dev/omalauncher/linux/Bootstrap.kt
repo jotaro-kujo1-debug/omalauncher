@@ -33,7 +33,7 @@ import java.util.zip.GZIPInputStream
 import kotlin.concurrent.thread
 
 private const val TAG = "bootstrap"
-// Rootfs is bundled in APK assets as rootfs.tar.zst
+// Rootfs is bundled in APK assets as rootfs.tar.gz
 // private const val ROOTFS_URL = "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz"
 // private const val TARBALL = "ArchLinuxARM-aarch64-latest.tar.gz"
 
@@ -65,6 +65,9 @@ private val PACKAGES =
         // What scripts and the Arch wiki take for granted: `hostname`, and `sudo -u` to run a service as its own user
         // (`su postgres` says the account expired, as Arch locks system accounts).
         "inetutils", "sudo",
+        // OmaDeck first piece: KDE Plasma Mobile desktop seat.
+        "plasma-mobile", "plasma-desktop", "plasma-workspace", "plasma-wayland-session",
+        "kwin", "kwin-wayland", "kwayland-integration", "kde-cli-tools", "kinfocenter", "systemsettings",
     )
 
 /** Omarchy's Winamp-style player; not in Arch's ARM repos, but upstream ships an arm64 build. */
@@ -400,10 +403,10 @@ class Bootstrap(
     /** The server's "latest" moves: a download resumes only while If-Range says it's still the same file. */
     private fun obtainTarball(): File {
         // Rootfs is bundled in APK assets - copy from assets to cache
-        val target = File(context.cacheDir, "rootfs.tar.zst")
+        val target = File(context.cacheDir, "rootfs.tar.gz")
         if (target.exists()) return target
 
-        val assetName = "rootfs.tar.zst"
+        val assetName = "rootfs.tar.gz"
         val partial = File(context.cacheDir, "$assetName.part")
         requireSpace(TARBALL_SPACE + SYSTEM_SPACE)
         report(Stage.Download, text(R.string.linux_step_download), 0f)

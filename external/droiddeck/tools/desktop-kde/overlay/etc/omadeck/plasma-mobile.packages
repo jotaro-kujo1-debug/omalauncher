@@ -1,0 +1,10 @@
+plasma-mobile
+plasma-desktop
+plasma-workspace
+plasma-wayland-session
+kwin
+kwin-wayland
+kwayland-integration
+kde-cli-tools
+kinfocenter
+systemsettings

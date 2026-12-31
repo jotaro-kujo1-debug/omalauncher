@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Plasma Mobile
+Comment=KDE Plasma Mobile desktop (OmaDeck)
+Exec=omadeck-plasma-mobile
+Icon=plasma
+Terminal=false
+Categories=System;
+StartupWMClass=plasmashell
